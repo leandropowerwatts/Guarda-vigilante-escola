@@ -1,214 +1,231 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
+<!DOCTYPE html><html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Guarda Escolar - Controle de Escalas e Presença</title>
+    <title>Guarda Escolar - Controle de Escalas e Presença</title><!-- Bootstrap CSS -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<!-- Firebase SDK (Compat) -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 
-    <!-- Firebase -->
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<!-- jsQR -->
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 
-    <!-- QR -->
-    <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+<style>
+    :root {
+        --primary-blue: #1a3a6c;
+        --secondary-blue: #2c5aa0;
+        --light-blue: #e6f0fa;
+        --dark-gray: #333;
+        --light-gray: #f8f9fa;
+    }
+    body {
+        background: var(--light-gray);
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .navbar { background: var(--primary-blue); }
+    .navbar-brand { font-weight: 700; color: #fff !important; }
+    .card { box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,.075); margin-bottom: 1rem; }
+    .card-header { background: var(--primary-blue); color: #fff; font-weight: 600; }
+    .hidden { display: none !important; }
+    footer { background: var(--primary-blue); color: #fff; padding: 1rem; margin-top: 2rem; }
+    .qr-placeholder {
+        width: 160px; height: 160px; border: 2px dashed #ccc;
+        display: flex; align-items: center; justify-content: center;
+        margin: auto; font-size: 12px; color: #666;
+    }
+    #qr-video { width: 100%; max-width: 300px; border-radius: 8px; }
+    .scan-result { background: #e6f4ea; border-left: 4px solid #198754; padding: .75rem; margin-top: 1rem; }
+    .scan-error { background: #f8d7da; border-left: 4px solid #dc3545; padding: .75rem; margin-top: 1rem; }
+    .day-header { background: var(--primary-blue); color: #fff; padding: .5rem 1rem; font-weight: 600; }
+    .day-body { background: #fff; padding: .75rem; border: 1px solid #dee2e6; }
+    .today-highlight { border-left: 4px solid #198754; }
+</style>
 
-    <style>
-        body {
-            background: #f4f6f8;
-            font-family: Arial, sans-serif;
-        }
-        .navbar {
-            background: #1a3a6c;
-        }
-        .navbar-brand {
-            color: #fff !important;
-            font-weight: bold;
-        }
-        .card {
-            box-shadow: 0 2px 6px rgba(0,0,0,.1);
-        }
-        .hidden {
-            display: none;
-        }
-    </style>
 </head>
-
-<body>
-
-<nav class="navbar navbar-dark">
+<body><nav class="navbar navbar-dark">
     <div class="container">
         <span class="navbar-brand">GUARDA ESCOLAR</span>
-        <button id="logoutBtn" class="btn btn-outline-light hidden">Sair</button>
-    </div>
-</nav>
-
-<div class="container mt-4">
-
-    <!-- LOGIN -->
-    <div id="loginBox">
-        <div class="card">
-            <div class="card-body">
-                <h5>Login</h5>
-                <input id="email" class="form-control mb-2" placeholder="Email">
-                <input id="password" type="password" class="form-control mb-2" placeholder="Senha">
-                <button id="loginBtn" class="btn btn-primary w-100">Entrar</button>
-                <div id="loginMsg" class="text-danger mt-2"></div>
-            </div>
+        <div>
+            <span id="user-info" class="text-white me-3"></span>
+            <button id="logout-btn" class="btn btn-outline-light btn-sm">Sair</button>
         </div>
     </div>
-
-    <!-- ADMIN -->
-    <div id="adminPanel" class="hidden">
-        <h4>Painel Administrativo</h4>
-
-        <div class="card mb-3">
-            <div class="card-body">
-                <h6>Cadastrar Escola</h6>
-                <input id="schoolName" class="form-control mb-2" placeholder="Nome da escola">
-                <input id="schoolAddress" class="form-control mb-2" placeholder="Endereço">
-                <button id="createSchool" class="btn btn-success">Cadastrar</button>
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="card-body">
-                <h6>Últimas Presenças</h6>
-                <ul id="attendanceList" class="list-group"></ul>
-            </div>
-        </div>
-    </div>
-
-    <!-- VIGILANTE -->
-    <div id="guardPanel" class="hidden">
-        <h4>Minha Escala</h4>
-        <div id="mySchedule"></div>
-        <button id="scanQR" class="btn btn-success mt-3">Escanear QR Code</button>
-        <div id="guardMsg" class="mt-2"></div>
-    </div>
-
-</div>
-
-<!-- MODAL QR -->
-<div class="modal fade" id="qrModal">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5>Escanear QR</h5>
-                <button class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div id="qr-reader"></div>
+</nav><div class="container mt-4"><!-- LOGIN -->
+<div id="login-screen">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header text-center">Acesso ao Sistema</div>
+                <div class="card-body">
+                    <div id="login-alert" class="alert alert-danger hidden"></div>
+                    <input id="email" class="form-control mb-2" placeholder="Email" type="email">
+                    <input id="password" class="form-control mb-3" placeholder="Senha" type="password">
+                    <button id="login-btn" class="btn btn-primary w-100">Entrar</button>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- DASHBOARD VIGILANTE -->
+<div id="guard-dashboard" class="hidden">
+    <div class="card">
+        <div class="card-header">Presença</div>
+        <div class="card-body text-center">
+            <button id="start-qr-scanner" class="btn btn-success mb-3">Iniciar Leitura QR</button>
+            <video id="qr-video" class="hidden"></video>
+            <div id="qr-instructions" class="qr-placeholder">Clique para ativar a câmera</div>
+            <div id="scan-result" class="scan-result hidden"></div>
+            <div id="scan-error" class="scan-error hidden"></div>
+        </div>
+    </div>
 
-<script>
-/* ================= FIREBASE CONFIG ================= */
+    <div class="card">
+        <div class="card-header">Escala Geral da Semana</div>
+        <div class="card-body" id="weekly-schedule"></div>
+    </div>
+</div>
+
+</div><footer class="text-center">Guarda Escolar • v1.0</footer><script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script><script>
+// ================= FIREBASE =================
 const firebaseConfig = {
-  apiKey: "AIzaSyDhjOZi--n9-5CE_O1b_5_V9ANMvWckWqc",
-  authDomain: "guarda-escolar.firebaseapp.com",
-  projectId: "guarda-escolar",
-  storageBucket: "guarda-escolar.firebasestorage.app",
-  messagingSenderId: "894303198086",
-  appId: "1:894303198086:web:8b746011262df3265bea07"
+    apiKey: "AIzaSyDhjOZi--n9-5CE_O1b_5_V9ANMvWckWqc",
+    authDomain: "guarda-escolar.firebaseapp.com",
+    projectId: "guarda-escolar",
+    storageBucket: "guarda-escolar.firebasestorage.app",
+    messagingSenderId: "894303198086",
+    appId: "1:894303198086:web:8b746011262df3265bea07"
 };
-
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
-/* ================================================== */
 
-const loginBox = document.getElementById("loginBox");
-const adminPanel = document.getElementById("adminPanel");
-const guardPanel = document.getElementById("guardPanel");
-const logoutBtn = document.getElementById("logoutBtn");
+// ================= DOM =================
+const loginScreen = document.getElementById('login-screen');
+const guardDashboard = document.getElementById('guard-dashboard');
+const loginBtn = document.getElementById('login-btn');
+const logoutBtn = document.getElementById('logout-btn');
+const userInfo = document.getElementById('user-info');
+const startQrScannerBtn = document.getElementById('start-qr-scanner');
+const qrVideo = document.getElementById('qr-video');
+const qrInstructions = document.getElementById('qr-instructions');
+const scanResult = document.getElementById('scan-result');
+const scanError = document.getElementById('scan-error');
 
-auth.onAuthStateChanged(async user => {
-    if (!user) {
-        loginBox.classList.remove("hidden");
-        adminPanel.classList.add("hidden");
-        guardPanel.classList.add("hidden");
-        logoutBtn.classList.add("hidden");
-        return;
-    }
+let currentUser = null;
 
-    logoutBtn.classList.remove("hidden");
-    loginBox.classList.add("hidden");
-
-    if (user.email === "admin@admin.com") {
-        adminPanel.classList.remove("hidden");
-        loadAttendance();
+// ================= AUTH =================
+auth.onAuthStateChanged(user => {
+    if (user) {
+        currentUser = user;
+        loginScreen.classList.add('hidden');
+        guardDashboard.classList.remove('hidden');
+        userInfo.textContent = user.email;
+        loadWeeklySchedule();
     } else {
-        guardPanel.classList.remove("hidden");
+        loginScreen.classList.remove('hidden');
+        guardDashboard.classList.add('hidden');
     }
 });
 
-document.getElementById("loginBtn").onclick = async () => {
+loginBtn.onclick = async () => {
     try {
         await auth.signInWithEmailAndPassword(
-            email.value,
-            password.value
+            document.getElementById('email').value,
+            document.getElementById('password').value
         );
-    } catch (e) {
-        document.getElementById("loginMsg").innerText = "Login inválido";
+    } catch {
+        document.getElementById('login-alert').textContent = 'Erro ao entrar';
+        document.getElementById('login-alert').classList.remove('hidden');
     }
 };
 
 logoutBtn.onclick = () => auth.signOut();
 
-/* ADMIN */
-document.getElementById("createSchool").onclick = async () => {
-    await db.collection("escolas").add({
-        nome: schoolName.value,
-        endereco: schoolAddress.value,
-        criadoEm: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    alert("Escola cadastrada");
+// ================= QR CAMERA (HTTPS FIX) =================
+startQrScannerBtn.onclick = async () => {
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+        showError('Leitura de QR só funciona em HTTPS (GitHub Pages).');
+        return;
+    }
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }});
+        qrVideo.srcObject = stream;
+        qrVideo.play();
+        qrVideo.classList.remove('hidden');
+        qrInstructions.style.display = 'none';
+        startQrScannerBtn.style.display = 'none';
+        requestAnimationFrame(scanQrCode);
+    } catch {
+        showError('Não foi possível acessar a câmera');
+    }
 };
 
-async function loadAttendance() {
-    const ul = document.getElementById("attendanceList");
-    ul.innerHTML = "";
-    const snap = await db.collection("confirmacoes").orderBy("dataHora","desc").limit(10).get();
-    snap.forEach(d => {
-        const li = document.createElement("li");
-        li.className = "list-group-item";
-        li.innerText = d.data().vigilanteEmail;
-        ul.appendChild(li);
-    });
+function scanQrCode() {
+    if (qrVideo.readyState === qrVideo.HAVE_ENOUGH_DATA) {
+        const canvas = document.createElement('canvas');
+        canvas.width = qrVideo.videoWidth;
+        canvas.height = qrVideo.videoHeight;
+        canvas.getContext('2d').drawImage(qrVideo, 0, 0);
+        const img = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
+        const code = jsQR(img.data, img.width, img.height);
+        if (code) handleQr(code.data);
+    }
+    requestAnimationFrame(scanQrCode);
 }
 
-/* QR */
-let scanner;
-document.getElementById("scanQR").onclick = () => {
-    const modal = new bootstrap.Modal(document.getElementById("qrModal"));
-    modal.show();
+async function handleQr(id) {
+    try {
+        const escola = await db.collection('escolas').doc(id).get();
+        if (!escola.exists) throw 'inválido';
+        await db.collection('confirmacoes').add({
+            vigilanteUid: currentUser.uid,
+            escolaId: id,
+            dataHora: firebase.firestore.Timestamp.now()
+        });
+        showSuccess('Presença confirmada');
+        stopQr();
+    } catch { showError('QR inválido'); }
+}
 
-    scanner = new Html5Qrcode("qr-reader");
-    scanner.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: 250 },
-        async text => {
-            await db.collection("confirmacoes").add({
-                vigilanteUid: auth.currentUser.uid,
-                vigilanteEmail: auth.currentUser.email,
-                escolaId: text,
-                dataHora: firebase.firestore.FieldValue.serverTimestamp()
-            });
-            scanner.stop();
-            modal.hide();
-            document.getElementById("guardMsg").innerText = "Presença confirmada";
-        }
-    );
-};
-</script>
+function stopQr() {
+    if (qrVideo.srcObject) qrVideo.srcObject.getTracks().forEach(t=>t.stop());
+    qrVideo.classList.add('hidden');
+    startQrScannerBtn.style.display = 'inline-block';
+}
 
-</body>
+function showSuccess(msg){ scanResult.textContent=msg; scanResult.classList.remove('hidden'); }
+function showError(msg){ scanError.textContent=msg; scanError.classList.remove('hidden'); }
+
+// ================= ESCALA GERAL (BUG FIX) =================
+async function loadWeeklySchedule(){
+    const cont = document.getElementById('weekly-schedule');
+    const days = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+    const today = new Date().toLocaleDateString('pt-BR',{weekday:'long'}).toLowerCase();
+
+    cont.innerHTML = '';
+
+    for (const d of days){
+        const map = {
+            'Domingo':'domingo','Segunda':'segunda-feira','Terça':'terça-feira',
+            'Quarta':'quarta-feira','Quinta':'quinta-feira','Sexta':'sexta-feira','Sábado':'sábado'
+        };
+        const isToday = map[d] === today;
+        const box = document.createElement('div');
+        box.className = 'mb-2 ' + (isToday ? 'today-highlight' : '');
+        box.innerHTML = `<div class="day-header">${d}</div><div class="day-body">Carregando...</div>`;
+        cont.appendChild(box);
+
+        try{
+            const snap = await db.collection('escalas').where('dia','==',d).get();
+            const body = box.querySelector('.day-body');
+            if (snap.empty) body.textContent = 'Sem escala';
+            else body.innerHTML = snap.docs.map(s=>`<div>${s.data().vigilanteNome} - ${s.data().escolaNome}</div>`).join('');
+        } catch { box.querySelector('.day-body').textContent='Erro'; }
+    }
+}
+</script></body>
 </html>
