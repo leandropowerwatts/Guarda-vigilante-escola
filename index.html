@@ -4,1280 +4,211 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Guarda Escolar - Controle de Escalas e Presença</title>
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Firebase -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+    <!-- QR -->
     <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+
     <style>
-        :root {
-            --primary-blue: #1a3a6c;
-            --secondary-blue: #2c5aa0;
-            --light-blue: #e6f0fa;
-            --dark-gray: #333;
-            --medium-gray: #666;
-            --light-gray: #f8f9fa;
-        }
-        
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: var(--light-gray);
-            color: var(--dark-gray);
+            background: #f4f6f8;
+            font-family: Arial, sans-serif;
         }
-        
+        .navbar {
+            background: #1a3a6c;
+        }
         .navbar-brand {
-            font-weight: 700;
-            color: white !important;
-        }
-        
-        .btn-primary {
-            background-color: var(--primary-blue);
-            border-color: var(--primary-blue);
-        }
-        
-        .btn-primary:hover {
-            background-color: var(--secondary-blue);
-            border-color: var(--secondary-blue);
-        }
-        
-        .card {
-            border: none;
-            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-            margin-bottom: 1.5rem;
-            transition: transform 0.2s;
-        }
-        
-        .card:hover {
-            transform: translateY(-3px);
-        }
-        
-        .card-header {
-            background-color: var(--primary-blue);
-            color: white;
-            font-weight: 600;
-        }
-        
-        .form-control:focus {
-            border-color: var(--secondary-blue);
-            box-shadow: 0 0 0 0.2rem rgba(44, 90, 160, 0.25);
-        }
-        
-        .table th {
-            background-color: var(--light-blue);
-            color: var(--primary-blue);
-        }
-        
-        .alert {
-            border: none;
-        }
-        
-        .qr-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 200px;
-            margin: 20px 0;
-        }
-        
-        .qr-code {
-            width: 150px;
-            height: 150px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-        }
-        
-        .hidden {
-            display: none !important;
-        }
-        
-        .logo {
-            font-size: 1.5rem;
+            color: #fff !important;
             font-weight: bold;
-            color: var(--primary-blue);
         }
-        
-        .user-badge {
-            background-color: var(--light-blue);
-            color: var(--primary-blue);
-            padding: 0.25rem 0.75rem;
-            border-radius: 20px;
-            font-weight: 600;
+        .card {
+            box-shadow: 0 2px 6px rgba(0,0,0,.1);
         }
-        
-        footer {
-            background-color: var(--primary-blue);
-            color: white;
-            padding: 1rem 0;
-            margin-top: 2rem;
-        }
-        
-        .admin-section {
-            border-left: 4px solid var(--primary-blue);
-            padding-left: 1rem;
-        }
-        
-        .scale-item {
-            background-color: white;
-            border: 1px solid #dee2e6;
-            border-radius: 0.375rem;
-            padding: 1rem;
-            margin-bottom: 0.75rem;
-        }
-        
-        .attendance-confirmed {
-            background-color: #e6f4ea;
-            border-left: 4px solid #34a853;
+        .hidden {
+            display: none;
         }
     </style>
 </head>
+
 <body>
-    <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-dark" style="background-color: var(--primary-blue);">
-        <div class="container">
-            <a class="navbar-brand" href="#">
-                <span class="logo">GUARDA ESCOLAR</span>
-            </a>
-            <div class="d-flex align-items-center">
-                <span id="user-info" class="text-white me-3"></span>
-                <button id="logout-btn" class="btn btn-outline-light">Sair</button>
+
+<nav class="navbar navbar-dark">
+    <div class="container">
+        <span class="navbar-brand">GUARDA ESCOLAR</span>
+        <button id="logoutBtn" class="btn btn-outline-light hidden">Sair</button>
+    </div>
+</nav>
+
+<div class="container mt-4">
+
+    <!-- LOGIN -->
+    <div id="loginBox">
+        <div class="card">
+            <div class="card-body">
+                <h5>Login</h5>
+                <input id="email" class="form-control mb-2" placeholder="Email">
+                <input id="password" type="password" class="form-control mb-2" placeholder="Senha">
+                <button id="loginBtn" class="btn btn-primary w-100">Entrar</button>
+                <div id="loginMsg" class="text-danger mt-2"></div>
             </div>
         </div>
-    </nav>
-
-    <!-- Main Content -->
-    <div class="container mt-4">
-        <!-- Login Screen -->
-        <div id="login-screen">
-            <div class="row justify-content-center">
-                <div class="col-md-6">
-                    <div class="card">
-                        <div class="card-header text-center">
-                            Acesso ao Sistema
-                        </div>
-                        <div class="card-body">
-                            <div id="login-alert" class="alert alert-danger hidden" role="alert"></div>
-                            
-                            <div class="mb-3">
-                                <label for="email" class="form-label">Email</label>
-                                <input type="email" class="form-control" id="email" placeholder="seu@email.com">
-                            </div>
-                            <div class="mb-3">
-                                <label for="password" class="form-label">Senha</label>
-                                <input type="password" class="form-control" id="password" placeholder="Digite sua senha">
-                            </div>
-                            <button id="login-btn" class="btn btn-primary w-100">Entrar</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Admin Dashboard -->
-        <div id="admin-dashboard" class="hidden">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2 class="text-primary">Painel Administrativo</h2>
-                <span class="user-badge">ADMINISTRADOR</span>
-            </div>
-
-            <!-- Admin Actions -->
-            <div class="row">
-                <div class="col-md-4">
-                    <div class="card">
-                        <div class="card-header">Gerenciar Vigilantes</div>
-                        <div class="card-body">
-                            <button id="open-guard-form" class="btn btn-primary w-100 mb-2">Cadastrar Vigilante</button>
-                            <button id="open-reset-form" class="btn btn-outline-primary w-100">Redefinir Senha</button>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="card">
-                        <div class="card-header">Gerenciar Escolas</div>
-                        <div class="card-body">
-                            <button id="open-school-form" class="btn btn-primary w-100">Cadastrar Escola</button>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="card">
-                        <div class="card-header">Escala Semanal</div>
-                        <div class="card-body">
-                            <button id="open-schedule-form" class="btn btn-primary w-100 mb-2">Criar Escala</button>
-                            <button id="view-week-schedule" class="btn btn-outline-primary w-100">Ver Escala Geral</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Admin Forms -->
-            <!-- Guard Registration Form -->
-            <div id="guard-form" class="card hidden admin-section">
-                <div class="card-header">Cadastrar Novo Vigilante</div>
-                <div class="card-body">
-                    <div id="guard-alert" class="alert alert-danger hidden" role="alert"></div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="guard-name" class="form-label">Nome Completo</label>
-                            <input type="text" class="form-control" id="guard-name">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="guard-email" class="form-label">Email</label>
-                            <input type="email" class="form-control" id="guard-email">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="guard-password" class="form-label">Senha</label>
-                            <input type="password" class="form-control" id="guard-password">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="guard-confirm-password" class="form-label">Confirmar Senha</label>
-                            <input type="password" class="form-control" id="guard-confirm-password">
-                        </div>
-                    </div>
-                    <button id="create-guard-btn" class="btn btn-primary">Cadastrar Vigilante</button>
-                    <button id="close-guard-form" class="btn btn-secondary ms-2">Cancelar</button>
-                </div>
-            </div>
-
-            <!-- Reset Password Form -->
-            <div id="reset-form" class="card hidden admin-section">
-                <div class="card-header">Redefinir Senha de Vigilante</div>
-                <div class="card-body">
-                    <div id="reset-alert" class="alert alert-danger hidden" role="alert"></div>
-                    <div class="mb-3">
-                        <label for="reset-email" class="form-label">Email do Vigilante</label>
-                        <input type="email" class="form-control" id="reset-email">
-                    </div>
-                    <div class="mb-3">
-                        <label for="new-password" class="form-label">Nova Senha</label>
-                        <input type="password" class="form-control" id="new-password">
-                    </div>
-                    <button id="reset-password-btn" class="btn btn-primary">Redefinir Senha</button>
-                    <button id="close-reset-form" class="btn btn-secondary ms-2">Cancelar</button>
-                </div>
-            </div>
-
-            <!-- School Registration Form -->
-            <div id="school-form" class="card hidden admin-section">
-                <div class="card-header">Cadastrar Nova Escola</div>
-                <div class="card-body">
-                    <div id="school-alert" class="alert alert-danger hidden" role="alert"></div>
-                    <div class="mb-3">
-                        <label for="school-name" class="form-label">Nome da Escola</label>
-                        <input type="text" class="form-control" id="school-name">
-                    </div>
-                    <div class="mb-3">
-                        <label for="school-address" class="form-label">Endereço</label>
-                        <input type="text" class="form-control" id="school-address">
-                    </div>
-                    <button id="create-school-btn" class="btn btn-primary">Cadastrar Escola</button>
-                    <button id="close-school-form" class="btn btn-secondary ms-2">Cancelar</button>
-                </div>
-            </div>
-
-            <!-- Schedule Creation Form -->
-            <div id="schedule-form" class="card hidden admin-section">
-                <div class="card-header">Criar Escala Semanal</div>
-                <div class="card-body">
-                    <div id="schedule-alert" class="alert alert-danger hidden" role="alert"></div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="schedule-guard" class="form-label">Vigilante</label>
-                            <select class="form-select" id="schedule-guard">
-                                <option value="">Selecione um vigilante</option>
-                            </select>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="schedule-school" class="form-label">Escola</label>
-                            <select class="form-select" id="schedule-school">
-                                <option value="">Selecione uma escola</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-4 mb-3">
-                            <label for="schedule-day" class="form-label">Dia da Semana</label>
-                            <select class="form-select" id="schedule-day">
-                                <option value="">Selecione o dia</option>
-                                <option value="Domingo">Domingo</option>
-                                <option value="Segunda">Segunda</option>
-                                <option value="Terça">Terça</option>
-                                <option value="Quarta">Quarta</option>
-                                <option value="Quinta">Quinta</option>
-                                <option value="Sexta">Sexta</option>
-                                <option value="Sábado">Sábado</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4 mb-3">
-                            <label for="schedule-shift" class="form-label">Turno</label>
-                            <select class="form-select" id="schedule-shift">
-                                <option value="">Selecione o turno</option>
-                                <option value="Manhã">Manhã</option>
-                                <option value="Tarde">Tarde</option>
-                                <option value="Noite">Noite</option>
-                            </select>
-                        </div>
-                        <div class="col-md-2 mb-3">
-                            <label for="schedule-entry" class="form-label">Entrada</label>
-                            <input type="time" class="form-control" id="schedule-entry">
-                        </div>
-                        <div class="col-md-2 mb-3">
-                            <label for="schedule-exit" class="form-label">Saída</label>
-                            <input type="time" class="form-control" id="schedule-exit">
-                        </div>
-                    </div>
-                    <button id="create-schedule-btn" class="btn btn-primary">Salvar Escala</button>
-                    <button id="close-schedule-form" class="btn btn-secondary ms-2">Cancelar</button>
-                </div>
-            </div>
-
-            <!-- Weekly Schedule View -->
-            <div id="general-schedule-view" class="card hidden admin-section mt-4">
-                <div class="card-header">Escala Semanal Geral</div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <label for="schedule-week-select" class="form-label">Selecionar Semana</label>
-                        <select class="form-select" id="schedule-week-select"></select>
-                    </div>
-                    <div id="general-weekly-schedule" class="row">
-                        <!-- Schedules will be loaded here -->
-                    </div>
-                    <button id="close-general-schedule-view" class="btn btn-secondary mt-3">Fechar</button>
-                </div>
-            </div>
-
-            <!-- Attendance Report -->
-            <div class="card mt-4">
-                <div class="card-header">Relatório de Presença (Últimas 20)</div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-striped">
-                            <thead>
-                                <tr>
-                                    <th>Vigilante</th>
-                                    <th>Escola</th>
-                                    <th>Data</th>
-                                    <th>Hora</th>
-                                </tr>
-                            </thead>
-                            <tbody id="attendance-table">
-                                <!-- Attendance records will be loaded here -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Guard Dashboard -->
-        <div id="guard-dashboard" class="hidden">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2 class="text-primary">Painel do Vigilante</h2>
-                <span class="user-badge" id="guard-name-badge">VIGILANTE</span>
-            </div>
-
-            <div class="row">
-                <!-- Today's Schedule -->
-                <div class="col-md-6">
-                    <div class="card">
-                        <div class="card-header">Minha Escala de Hoje</div>
-                        <div class="card-body" id="my-schedule">
-                            <!-- Today's schedule will be loaded here -->
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Attendance Confirmation -->
-                <div class="col-md-6">
-                    <div class="card">
-                        <div class="card-header">Confirmar Presença</div>
-                        <div class="card-body">
-                            <p>Use o botão abaixo para escanear o QR Code da escola e confirmar sua presença.</p>
-                            <button id="attendance-btn" class="btn btn-success w-100">Escanear QR Code</button>
-                            <div id="attendance-alert" class="alert mt-3 hidden" role="alert"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Weekly Schedule -->
-            <div class="card mt-4">
-                <div class="card-header">Minha Escala Semanal</div>
-                <div class="card-body">
-                    <div class="row" id="weekly-schedule">
-                        <!-- Weekly schedule will be loaded here -->
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- QR Code Scanner Modal -->
-        <div class="modal fade" id="qrScannerModal" tabindex="-1" aria-labelledby="qrScannerModalLabel" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="qrScannerModalLabel">Escanear QR Code da Escola</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body text-center">
-                        <div id="qr-reader" style="width: 100%;"></div>
-                        <div id="qr-reader-results"></div>
-                        <p class="mt-3 text-muted">Aponte a câmera para o QR Code da escola.</p>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- QR Code Display Modal (Admin) -->
-        <div class="modal fade" id="qrDisplayModal" tabindex="-1" aria-labelledby="qrDisplayModalLabel" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="qrDisplayModalLabel">QR Code da Escola</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body text-center">
-                        <h6 id="qr-school-name"></h6>
-                        <div class="qr-container">
-                            <canvas id="qr-code-canvas" class="qr-code"></canvas>
-                        </div>
-                        <p class="text-muted">Este código deve ser escaneado pelo vigilante para confirmar a presença.</p>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
     </div>
 
-    <!-- Footer -->
-    <footer>
-        <div class="container text-center">
-            <p class="mb-0">&copy; 2024 Guarda Escolar. Todos os direitos reservados.</p>
+    <!-- ADMIN -->
+    <div id="adminPanel" class="hidden">
+        <h4>Painel Administrativo</h4>
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <h6>Cadastrar Escola</h6>
+                <input id="schoolName" class="form-control mb-2" placeholder="Nome da escola">
+                <input id="schoolAddress" class="form-control mb-2" placeholder="Endereço">
+                <button id="createSchool" class="btn btn-success">Cadastrar</button>
+            </div>
         </div>
-    </footer>
 
-    <!-- Scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
-    <script>
-        // --------------------------------------------------------------------------------
-        // CONFIGURAÇÃO DO FIREBASE
-        // --------------------------------------------------------------------------------
-        // **IMPORTANTE**: Substitua as chaves abaixo pelas suas credenciais do Firebase.
-        const firebaseConfig = {
-            apiKey: "SUA_API_KEY",
-            authDomain: "SEU_AUTH_DOMAIN",
-            projectId: "SEU_PROJECT_ID",
-            storageBucket: "SEU_STORAGE_BUCKET",
-            messagingSenderId: "SEU_MESSAGING_SENDER_ID",
-            appId: "SEU_APP_ID"
-        };
+        <div class="card">
+            <div class="card-body">
+                <h6>Últimas Presenças</h6>
+                <ul id="attendanceList" class="list-group"></ul>
+            </div>
+        </div>
+    </div>
 
-        // Inicializa o Firebase
-        firebase.initializeApp(firebaseConfig);
-        const auth = firebase.auth();
-        const db = firebase.firestore();
+    <!-- VIGILANTE -->
+    <div id="guardPanel" class="hidden">
+        <h4>Minha Escala</h4>
+        <div id="mySchedule"></div>
+        <button id="scanQR" class="btn btn-success mt-3">Escanear QR Code</button>
+        <div id="guardMsg" class="mt-2"></div>
+    </div>
 
-        // --------------------------------------------------------------------------------
-        // VARIÁVEIS GLOBAIS
-        // --------------------------------------------------------------------------------
-        let currentUser = null;
-        let isAdmin = false;
-        let html5QrcodeScanner = null;
+</div>
 
-        // Elementos do DOM
-        const loginScreen = document.getElementById('login-screen');
-        const adminDashboard = document.getElementById('admin-dashboard');
-        const guardDashboard = document.getElementById('guard-dashboard');
-        const userInfo = document.getElementById('user-info');
-        const loginBtn = document.getElementById('login-btn');
-        const logoutBtn = document.getElementById('logout-btn');
-        const emailInput = document.getElementById('email');
-        const passwordInput = document.getElementById('password');
-        const loginAlert = document.getElementById('login-alert');
-        const attendanceBtn = document.getElementById('attendance-btn');
-        const attendanceAlert = document.getElementById('attendance-alert');
-        const guardNameBadge = document.getElementById('guard-name-badge');
+<!-- MODAL QR -->
+<div class="modal fade" id="qrModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5>Escanear QR</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="qr-reader"></div>
+            </div>
+        </div>
+    </div>
+</div>
 
-        // Admin forms
-        const openGuardFormBtn = document.getElementById('open-guard-form');
-        const openResetFormBtn = document.getElementById('open-reset-form');
-        const openSchoolFormBtn = document.getElementById('open-school-form');
-        const openScheduleFormBtn = document.getElementById('open-schedule-form');
-        const viewWeekScheduleBtn = document.getElementById('view-week-schedule');
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-        const guardForm = document.getElementById('guard-form');
-        const resetForm = document.getElementById('reset-form');
-        const schoolForm = document.getElementById('school-form');
-        const scheduleForm = document.getElementById('schedule-form');
-        const generalScheduleView = document.getElementById('general-schedule-view');
+<script>
+/* ================= FIREBASE CONFIG ================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyDhjOZi--n9-5CE_O1b_5_V9ANMvWckWqc",
+  authDomain: "guarda-escolar.firebaseapp.com",
+  projectId: "guarda-escolar",
+  storageBucket: "guarda-escolar.firebasestorage.app",
+  messagingSenderId: "894303198086",
+  appId: "1:894303198086:web:8b746011262df3265bea07"
+};
 
-        const closeGuardFormBtn = document.getElementById('close-guard-form');
-        const closeResetFormBtn = document.getElementById('close-reset-form');
-        const closeSchoolFormBtn = document.getElementById('close-school-form');
-        const closeScheduleFormBtn = document.getElementById('close-schedule-form');
-        const closeGeneralScheduleViewBtn = document.getElementById('close-general-schedule-view');
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+/* ================================================== */
 
-        // --------------------------------------------------------------------------------
-        // FUNÇÕES DE UTILIDADE
-        // --------------------------------------------------------------------------------
+const loginBox = document.getElementById("loginBox");
+const adminPanel = document.getElementById("adminPanel");
+const guardPanel = document.getElementById("guardPanel");
+const logoutBtn = document.getElementById("logoutBtn");
 
-        function showAlert(element, message, type = 'danger') {
-            element.textContent = message;
-            element.className = `alert alert-${type}`;
-            element.classList.remove('hidden');
-            setTimeout(() => {
-                element.classList.add('hidden');
-            }, 5000);
-        }
+auth.onAuthStateChanged(async user => {
+    if (!user) {
+        loginBox.classList.remove("hidden");
+        adminPanel.classList.add("hidden");
+        guardPanel.classList.add("hidden");
+        logoutBtn.classList.add("hidden");
+        return;
+    }
 
-        function clearForm(formType) {
-            if (formType === 'guard') {
-                document.getElementById('guard-name').value = '';
-                document.getElementById('guard-email').value = '';
-                document.getElementById('guard-password').value = '';
-                document.getElementById('guard-confirm-password').value = '';
-                document.getElementById('guard-alert').classList.add('hidden');
-            } else if (formType === 'reset') {
-                document.getElementById('reset-email').value = '';
-                document.getElementById('new-password').value = '';
-                document.getElementById('reset-alert').classList.add('hidden');
-            } else if (formType === 'school') {
-                document.getElementById('school-name').value = '';
-                document.getElementById('school-address').value = '';
-                document.getElementById('school-alert').classList.add('hidden');
-            } else if (formType === 'schedule') {
-                document.getElementById('schedule-guard').value = '';
-                document.getElementById('schedule-school').value = '';
-                document.getElementById('schedule-day').value = '';
-                document.getElementById('schedule-shift').value = '';
-                document.getElementById('schedule-entry').value = '';
-                document.getElementById('schedule-exit').value = '';
-                document.getElementById('schedule-alert').classList.add('hidden');
-            }
-        }
+    logoutBtn.classList.remove("hidden");
+    loginBox.classList.add("hidden");
 
-        // Helper function to get week number (ISO 8601)
-        function getWeekNumber(d) {
-            // Copy date so don't modify original
-            d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-            // Set to nearest Thursday: current date + 4 - day number
-            // Make Sunday's day number 7
-            d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
-            // Get first day of year
-            var yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-            // Calculate full weeks to go
-            var weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
-            // Return array of year and week number
-            return d.getUTCFullYear() + '-' + weekNo; // Returns something like "2025-50"
-        }
+    if (user.email === "admin@admin.com") {
+        adminPanel.classList.remove("hidden");
+        loadAttendance();
+    } else {
+        guardPanel.classList.remove("hidden");
+    }
+});
 
-        // --------------------------------------------------------------------------------
-        // AUTENTICAÇÃO
-        // --------------------------------------------------------------------------------
+document.getElementById("loginBtn").onclick = async () => {
+    try {
+        await auth.signInWithEmailAndPassword(
+            email.value,
+            password.value
+        );
+    } catch (e) {
+        document.getElementById("loginMsg").innerText = "Login inválido";
+    }
+};
 
-        // Check authentication state
-        auth.onAuthStateChanged(async (user) => {
-            if (user) {
-                currentUser = user;
-                // Check if user is admin (simple check based on email for this example)
-                // **ATENÇÃO**: Em um sistema real, o papel do usuário deve ser verificado no Firestore/Realtime DB
-                isAdmin = user.email === 'admin@admin.com'; // Altere para o email do seu administrador
-                
-                // Load user data and show dashboard
-                await loadUserData();
-            } else {
-                currentUser = null;
-                isAdmin = false;
-                showLoginScreen();
-            }
-        });
-        
-        // Event Listeners
-        loginBtn.addEventListener('click', handleLogin);
-        logoutBtn.addEventListener('click', handleLogout);
-        
-        // Admin form buttons
-        openGuardFormBtn.addEventListener('click', () => {
-            guardForm.classList.remove('hidden');
-            resetForm.classList.add('hidden');
-            schoolForm.classList.add('hidden');
-            scheduleForm.classList.add('hidden');
-            generalScheduleView.classList.add('hidden');
-        });
-        openResetFormBtn.addEventListener('click', () => {
-            resetForm.classList.remove('hidden');
-            guardForm.classList.add('hidden');
-            schoolForm.classList.add('hidden');
-            scheduleForm.classList.add('hidden');
-            generalScheduleView.classList.add('hidden');
-        });
-        openSchoolFormBtn.addEventListener('click', () => {
-            schoolForm.classList.remove('hidden');
-            guardForm.classList.add('hidden');
-            resetForm.classList.add('hidden');
-            scheduleForm.classList.add('hidden');
-            generalScheduleView.classList.add('hidden');
-        });
-        openScheduleFormBtn.addEventListener('click', () => {
-            loadGuardAndSchoolOptions();
-            scheduleForm.classList.remove('hidden');
-            guardForm.classList.add('hidden');
-            resetForm.classList.add('hidden');
-            schoolForm.classList.add('hidden');
-            generalScheduleView.classList.add('hidden');
-        });
-        viewWeekScheduleBtn.addEventListener('click', () => {
-            loadWeekOptions();
-            generalScheduleView.classList.remove('hidden');
-            guardForm.classList.add('hidden');
-            resetForm.classList.add('hidden');
-            schoolForm.classList.add('hidden');
-            scheduleForm.classList.add('hidden');
-        });
-        
-        closeGuardFormBtn.addEventListener('click', () => {
-            guardForm.classList.add('hidden');
-            clearForm('guard');
-        });
-        closeResetFormBtn.addEventListener('click', () => {
-            resetForm.classList.add('hidden');
-            clearForm('reset');
-        });
-        closeSchoolFormBtn.addEventListener('click', () => {
-            schoolForm.classList.add('hidden');
-            clearForm('school');
-        });
-        closeScheduleFormBtn.addEventListener('click', () => {
-            scheduleForm.classList.add('hidden');
-            clearForm('schedule');
-        });
-        closeGeneralScheduleViewBtn.addEventListener('click', () => {
-            generalScheduleView.classList.add('hidden');
-        });
-        
-        // Form submission handlers
-        document.getElementById('create-guard-btn').addEventListener('click', createGuard);
-        document.getElementById('reset-password-btn').addEventListener('click', resetPassword);
-        document.getElementById('create-school-btn').addEventListener('click', createSchool);
-        document.getElementById('create-schedule-btn').addEventListener('click', createSchedule);
-        
-        // Guard actions
-        attendanceBtn.addEventListener('click', openQRScanner);
+logoutBtn.onclick = () => auth.signOut();
 
-        // General Schedule View
-        document.getElementById('schedule-week-select').addEventListener('change', (e) => {
-            loadGeneralWeeklySchedule(e.target.value);
-        });
+/* ADMIN */
+document.getElementById("createSchool").onclick = async () => {
+    await db.collection("escolas").add({
+        nome: schoolName.value,
+        endereco: schoolAddress.value,
+        criadoEm: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    alert("Escola cadastrada");
+};
 
-        // Show login screen
-        function showLoginScreen() {
-            loginScreen.classList.remove('hidden');
-            adminDashboard.classList.add('hidden');
-            guardDashboard.classList.add('hidden');
-            userInfo.textContent = '';
-        }
+async function loadAttendance() {
+    const ul = document.getElementById("attendanceList");
+    ul.innerHTML = "";
+    const snap = await db.collection("confirmacoes").orderBy("dataHora","desc").limit(10).get();
+    snap.forEach(d => {
+        const li = document.createElement("li");
+        li.className = "list-group-item";
+        li.innerText = d.data().vigilanteEmail;
+        ul.appendChild(li);
+    });
+}
 
-        // Handle login
-        async function handleLogin() {
-            const email = emailInput.value.trim();
-            const password = passwordInput.value;
-            
-            if (!email || !password) {
-                showAlert(loginAlert, 'Por favor, preencha todos os campos.');
-                return;
-            }
-            
-            try {
-                await auth.signInWithEmailAndPassword(email, password);
-            } catch (error) {
-                console.error('Login error:', error);
-                let errorMessage = 'Erro ao fazer login. Verifique suas credenciais.';
-                if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
-                    errorMessage = 'Email ou senha inválidos.';
-                } else if (error.code === 'auth/invalid-email') {
-                    errorMessage = 'Email inválido.';
-                }
-                showAlert(loginAlert, errorMessage);
-            }
-        }
+/* QR */
+let scanner;
+document.getElementById("scanQR").onclick = () => {
+    const modal = new bootstrap.Modal(document.getElementById("qrModal"));
+    modal.show();
 
-        // Handle logout
-        function handleLogout() {
-            auth.signOut();
-        }
-
-        // Load user data after login
-        async function loadUserData() {
-            loginScreen.classList.add('hidden');
-            userInfo.textContent = currentUser.email;
-            
-            if (isAdmin) {
-                adminDashboard.classList.remove('hidden');
-                loadAttendanceReport();
-                loadGuardAndSchoolOptions();
-            } else {
-                guardDashboard.classList.remove('hidden');
-                guardNameBadge.textContent = currentUser.email; // Fallback, ideally load name from 'vigilantes' collection
-                
-                // Load guard name from Firestore
-                const guardDoc = await db.collection('vigilantes').doc(currentUser.uid).get();
-                if (guardDoc.exists) {
-                    guardNameBadge.textContent = guardDoc.data().nome.toUpperCase();
-                }
-
-                loadUserSchedule();
-                loadWeeklySchedule();
-            }
-        }
-
-        // --------------------------------------------------------------------------------
-        // ADMIN FUNÇÕES
-        // --------------------------------------------------------------------------------
-
-        // Create guard
-        async function createGuard() {
-            const name = document.getElementById('guard-name').value.trim();
-            const email = document.getElementById('guard-email').value.trim();
-            const password = document.getElementById('guard-password').value;
-            const confirmPassword = document.getElementById('guard-confirm-password').value;
-            const alertElement = document.getElementById('guard-alert');
-
-            if (!name || !email || !password || !confirmPassword) {
-                showAlert(alertElement, 'Preencha todos os campos.');
-                return;
-            }
-
-            if (password !== confirmPassword) {
-                showAlert(alertElement, 'As senhas não coincidem.');
-                return;
-            }
-
-            if (password.length < 6) {
-                showAlert(alertElement, 'A senha deve ter pelo menos 6 caracteres.');
-                return;
-            }
-
-            try {
-                // Firebase Admin SDK is required to create users with custom UIDs/roles.
-                // Since this is a client-side app, we'll use a simplified approach:
-                // 1. Create user with email/password (only possible if Firebase Auth is configured for this)
-                // 2. Save user data to 'vigilantes' collection
-                
-                // NOTE: Creating users directly from the client is generally not recommended for security.
-                // A Cloud Function or a secure backend endpoint should be used.
-                // For this single-file example, we'll assume the platform allows it.
-
-                const userCredential = await auth.createUserWithEmailAndPassword(email, password);
-                const uid = userCredential.user.uid;
-
-                await db.collection('vigilantes').doc(uid).set({
-                    uid: uid,
-                    nome: name,
-                    email: email,
-                    criadoEm: firebase.firestore.FieldValue.serverTimestamp()
-                });
-
-                showAlert(alertElement, `Vigilante ${name} cadastrado com sucesso!`, 'success');
-                clearForm('guard');
-            } catch (error) {
-                console.error('Error creating guard:', error);
-                let errorMessage = 'Erro ao cadastrar vigilante.';
-                if (error.code === 'auth/email-already-in-use') {
-                    errorMessage = 'Este email já está em uso.';
-                } else if (error.code === 'auth/invalid-email') {
-                    errorMessage = 'Email inválido.';
-                }
-                showAlert(alertElement, errorMessage);
-            }
-        }
-
-        // Reset password
-        async function resetPassword() {
-            const email = document.getElementById('reset-email').value.trim();
-            const newPassword = document.getElementById('new-password').value;
-            const alertElement = document.getElementById('reset-alert');
-
-            if (!email || !newPassword) {
-                showAlert(alertElement, 'Preencha todos os campos.');
-                return;
-            }
-
-            if (newPassword.length < 6) {
-                showAlert(alertElement, 'A nova senha deve ter pelo menos 6 caracteres.');
-                return;
-            }
-
-            try {
-                // NOTE: Firebase Auth does not allow changing another user's password directly from the client.
-                // This requires Firebase Admin SDK or a Cloud Function.
-                // For a client-side workaround, we can only send a password reset email.
-                // The original code was likely using a backend service.
-                
-                // We will use the password reset email as a substitute for this client-side implementation.
-                await auth.sendPasswordResetEmail(email);
-
-                showAlert(alertElement, `Um email de redefinição de senha foi enviado para ${email}.`, 'success');
-                clearForm('reset');
-            } catch (error) {
-                console.error('Error resetting password:', error);
-                let errorMessage = 'Erro ao redefinir senha. Verifique o email.';
-                if (error.code === 'auth/user-not-found') {
-                    errorMessage = 'Usuário não encontrado.';
-                }
-                showAlert(alertElement, errorMessage);
-            }
-        }
-
-        // Create school
-        async function createSchool() {
-            const name = document.getElementById('school-name').value.trim();
-            const address = document.getElementById('school-address').value.trim();
-            const alertElement = document.getElementById('school-alert');
-
-            if (!name || !address) {
-                showAlert(alertElement, 'Preencha todos os campos.');
-                return;
-            }
-
-            try {
-                const schoolRef = await db.collection('escolas').add({
-                    nome: name,
-                    endereco: address,
-                    criadoEm: firebase.firestore.FieldValue.serverTimestamp()
-                });
-
-                // Generate QR Code data (e.g., the school's Firestore ID)
-                const qrData = schoolRef.id;
-
-                // Update the document with the QR data (optional, but good for reference)
-                await schoolRef.update({ qrData: qrData });
-
-                showAlert(alertElement, `Escola ${name} cadastrada com sucesso! ID: ${qrData}`, 'success');
-                clearForm('school');
-            } catch (error) {
-                console.error('Error creating school:', error);
-                showAlert(alertElement, 'Erro ao cadastrar escola.');
-            }
-        }
-
-        // Load guard and school options for admin
-        async function loadGuardAndSchoolOptions() {
-            // Load guards
-            const guardsSelect = document.getElementById('schedule-guard');
-            guardsSelect.innerHTML = '<option value="">Selecione um vigilante</option>';
-            
-            const guardsSnapshot = await db.collection('vigilantes').get();
-            guardsSnapshot.forEach(doc => {
-                const guard = doc.data();
-                const option = document.createElement('option');
-                option.value = doc.id; // Use doc.id (which is the UID)
-                option.textContent = guard.nome;
-                guardsSelect.appendChild(option);
+    scanner = new Html5Qrcode("qr-reader");
+    scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 250 },
+        async text => {
+            await db.collection("confirmacoes").add({
+                vigilanteUid: auth.currentUser.uid,
+                vigilanteEmail: auth.currentUser.email,
+                escolaId: text,
+                dataHora: firebase.firestore.FieldValue.serverTimestamp()
             });
-            
-            // Load schools
-            const schoolsSelect = document.getElementById('schedule-school');
-            schoolsSelect.innerHTML = '<option value="">Selecione uma escola</option>';
-            
-            const schoolsSnapshot = await db.collection('escolas').get();
-            schoolsSnapshot.forEach(doc => {
-                const school = doc.data();
-                const option = document.createElement('option');
-                option.value = doc.id;
-                option.textContent = school.nome;
-                schoolsSelect.appendChild(option);
-            });
+            scanner.stop();
+            modal.hide();
+            document.getElementById("guardMsg").innerText = "Presença confirmada";
         }
+    );
+};
+</script>
 
-        // Create schedule
-        async function createSchedule() {
-            const guardUid = document.getElementById('schedule-guard').value;
-            const guardName = document.getElementById('schedule-guard').options[document.getElementById('schedule-guard').selectedIndex].textContent;
-            const schoolId = document.getElementById('schedule-school').value;
-            const schoolName = document.getElementById('schedule-school').options[document.getElementById('schedule-school').selectedIndex].textContent;
-            const day = document.getElementById('schedule-day').value;
-            const shift = document.getElementById('schedule-shift').value;
-            const entryTime = document.getElementById('schedule-entry').value;
-            const exitTime = document.getElementById('schedule-exit').value;
-            const alertElement = document.getElementById('schedule-alert');
-
-            if (!guardUid || !schoolId || !day || !shift || !entryTime || !exitTime) {
-                showAlert(alertElement, 'Preencha todos os campos da escala.');
-                return;
-            }
-
-            try {
-                // Get the guard's email for reference
-                const guardDoc = await db.collection('vigilantes').doc(guardUid).get();
-                const guardEmail = guardDoc.exists ? guardDoc.data().email : 'N/A';
-
-                await db.collection('escalas').add({
-                    vigilanteUid: guardUid,
-                    vigilanteEmail: guardEmail,
-                    escolaId: schoolId,
-                    escolaNome: schoolName,
-                    dia: day,
-                    turno: shift,
-                    entrada: entryTime,
-                    saida: exitTime,
-                    semana: getWeekNumber(new Date()),
-                    criadoEm: firebase.firestore.FieldValue.serverTimestamp()
-                });
-
-                showAlert(alertElement, `Escala criada com sucesso para ${guardName} na ${schoolName}!`, 'success');
-                clearForm('schedule');
-            } catch (error) {
-                console.error('Error creating schedule:', error);
-                showAlert(alertElement, 'Erro ao criar escala.');
-            }
-        }
-
-        // Load attendance report for admin
-        async function loadAttendanceReport() {
-            const tableBody = document.getElementById('attendance-table');
-            tableBody.innerHTML = '';
-            
-            const confirmationsSnapshot = await db.collection('confirmacoes').orderBy('dataHora', 'desc').limit(20).get();
-            
-            if (confirmationsSnapshot.empty) {
-                tableBody.innerHTML = '<tr><td colspan="4" class="text-center">Nenhuma confirmação de presença registrada.</td></tr>';
-                return;
-            }
-            
-            const guardsMap = new Map();
-            const schoolsMap = new Map();
-            
-            // Load all guards and schools for mapping
-            const guardsSnapshot = await db.collection('vigilantes').get();
-            guardsSnapshot.forEach(doc => {
-                guardsMap.set(doc.data().uid, doc.data().nome);
-            });
-            
-            const schoolsSnapshot = await db.collection('escolas').get();
-            schoolsSnapshot.forEach(doc => {
-                schoolsMap.set(doc.id, doc.data().nome);
-            });
-            
-            confirmationsSnapshot.forEach(doc => {
-                const data = doc.data();
-                const row = document.createElement('tr');
-                
-                const timestamp = data.dataHora.toDate();
-                const dateStr = timestamp.toLocaleDateString('pt-BR');
-                const timeStr = timestamp.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-                
-                row.innerHTML = `
-                    <td>${guardsMap.get(data.vigilanteUid) || data.vigilanteEmail}</td>
-                    <td>${schoolsMap.get(data.escolaId) || data.escolaId}</td>
-                    <td>${dateStr}</td>
-                    <td>${timeStr}</td>
-                `;
-                tableBody.appendChild(row);
-            });
-        }
-
-        // Load week options for general schedule view
-        async function loadWeekOptions() {
-            const weekSelect = document.getElementById('schedule-week-select');
-            weekSelect.innerHTML = '';
-
-            // Fetch all unique 'semana' values from 'escalas' collection
-            // NOTE: Firestore doesn't support distinct queries directly. We'll fetch a limited number
-            // and rely on the fact that the most recent weeks are likely to be present.
-            // For a robust solution, a separate collection of weeks should be maintained.
-            
-            const allSchedulesSnapshot = await db.collection('escalas').orderBy('criadoEm', 'desc').limit(50).get();
-            const uniqueWeeks = new Set();
-            allSchedulesSnapshot.forEach(doc => {
-                if (doc.data().semana) {
-                    uniqueWeeks.add(doc.data().semana);
-                }
-            });
-
-            const sortedWeeks = Array.from(uniqueWeeks).sort().reverse();
-            const currentWeek = getWeekNumber(new Date());
-
-            if (sortedWeeks.length === 0) {
-                weekSelect.innerHTML = '<option value="">Nenhuma semana com escala</option>';
-                return;
-            }
-
-            sortedWeeks.forEach(week => {
-                const option = document.createElement('option');
-                option.value = week;
-                option.textContent = `Semana ${week.split('-')[1]} de ${week.split('-')[0]}`;
-                if (week === currentWeek) {
-                    option.selected = true;
-                }
-                weekSelect.appendChild(option);
-            });
-
-            // Load the schedule for the initially selected week
-            loadGeneralWeeklySchedule(weekSelect.value);
-        }
-
-        // Load general weekly schedule for admin
-        async function loadGeneralWeeklySchedule(week) {
-            const scheduleContainer = document.getElementById('general-weekly-schedule');
-            scheduleContainer.innerHTML = '';
-
-            if (!week) {
-                scheduleContainer.innerHTML = '<p class="text-center text-muted">Selecione uma semana para visualizar a escala.</p>';
-                return;
-            }
-            
-            const daysOfWeek = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-            const schedulesByDay = {};
-            daysOfWeek.forEach(day => schedulesByDay[day] = []);
-
-            const scheduleSnapshot = await db.collection('escalas')
-                .where('semana', '==', week)
-                .orderBy('dia')
-                .orderBy('entrada')
-                .get();
-
-            scheduleSnapshot.forEach(doc => {
-                const data = doc.data();
-                if (schedulesByDay[data.dia]) {
-                    schedulesByDay[data.dia].push(data);
-                }
-            });
-
-            daysOfWeek.forEach(day => {
-                const dayContainer = document.createElement('div');
-                dayContainer.className = 'col-md-4 mb-3';
-                
-                const dayCard = document.createElement('div');
-                dayCard.className = 'card h-100';
-                dayCard.innerHTML = `<div class="card-header">${day}</div>`;
-                
-                const cardBody = document.createElement('div');
-                cardBody.className = 'card-body';
-
-                if (schedulesByDay[day].length === 0) {
-                    cardBody.innerHTML = '<p class="text-muted">Nenhuma escala.</p>';
-                } else {
-                    schedulesByDay[day].forEach(schedule => {
-                        const item = document.createElement('div');
-                        item.className = 'scale-item p-2 mb-2';
-                        item.innerHTML = `
-                            <p class="mb-0"><strong>${schedule.escolaNome}</strong></p>
-                            <p class="mb-0 text-muted">${schedule.vigilanteEmail}</p>
-                            <p class="mb-0 text-primary">${schedule.turno} - ${schedule.entrada} às ${schedule.saida}</p>
-                        `;
-                        cardBody.appendChild(item);
-                    });
-                }
-
-                dayCard.appendChild(cardBody);
-                dayContainer.appendChild(dayCard);
-                scheduleContainer.appendChild(dayContainer);
-            });
-        }
-
-        // --------------------------------------------------------------------------------
-        // VIGILANTE FUNÇÕES
-        // --------------------------------------------------------------------------------
-
-        // Load user's schedule for guard
-        async function loadUserSchedule() {
-            const scheduleContainer = document.getElementById('my-schedule');
-            scheduleContainer.innerHTML = '';
-            
-            const today = new Date();
-            const currentDay = today.toLocaleDateString('pt-BR', { weekday: 'long' });
-            const capitalizedDay = currentDay.charAt(0).toUpperCase() + currentDay.slice(1);
-            
-            const scheduleSnapshot = await db.collection('escalas')
-                .where('vigilanteUid', '==', currentUser.uid)
-                .where('dia', '==', capitalizedDay)
-                .where('semana', '==', getWeekNumber(today)) // **CORREÇÃO APLICADA**
-                .get();
-            
-            if (scheduleSnapshot.empty) {
-                scheduleContainer.innerHTML = '<p class="text-center text-muted">Nenhuma escala encontrada para hoje.</p>';
-                return;
-            }
-            
-            scheduleSnapshot.forEach(doc => {
-                const data = doc.data();
-                const scheduleItem = document.createElement('div');
-                scheduleItem.className = 'scale-item';
-                scheduleItem.innerHTML = `
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <h6 class="mb-1">${data.escolaNome}</h6>
-                            <p class="text-muted mb-0">${data.turno} - ${data.entrada} às ${data.saida}</p>
-                        </div>
-                        <div>
-                            <span class="badge bg-primary">${data.dia}</span>
-                        </div>
-                    </div>
-                `;
-                scheduleContainer.appendChild(scheduleItem);
-            });
-        }
-
-        // Load weekly schedule for guard
-        async function loadWeeklySchedule() {
-            const scheduleContainer = document.getElementById('weekly-schedule');
-            scheduleContainer.innerHTML = '';
-            
-            const daysOfWeek = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-            const today = new Date();
-            const currentWeek = getWeekNumber(today); // **CORREÇÃO APLICADA**
-            
-            const schedulesByDay = {};
-            daysOfWeek.forEach(day => schedulesByDay[day] = []);
-
-            // Fetch all schedules for the current week
-            const scheduleSnapshot = await db.collection('escalas')
-                .where('vigilanteUid', '==', currentUser.uid)
-                .where('semana', '==', currentWeek) // **CORREÇÃO APLICADA**
-                .orderBy('entrada')
-                .get();
-
-            scheduleSnapshot.forEach(doc => {
-                const data = doc.data();
-                if (schedulesByDay[data.dia]) {
-                    schedulesByDay[data.dia].push(data);
-                }
-            });
-
-            daysOfWeek.forEach(day => {
-                const dayContainer = document.createElement('div');
-                dayContainer.className = 'col-md-4 mb-3';
-                
-                const dayCard = document.createElement('div');
-                dayCard.className = 'card h-100';
-                dayCard.innerHTML = `<div class="card-header">${day}</div>`;
-                
-                const cardBody = document.createElement('div');
-                cardBody.className = 'card-body';
-
-                if (schedulesByDay[day].length === 0) {
-                    cardBody.innerHTML = '<p class="text-muted">Nenhuma escala.</p>';
-                } else {
-                    schedulesByDay[day].forEach(schedule => {
-                        const item = document.createElement('div');
-                        item.className = 'scale-item p-2 mb-2';
-                        item.innerHTML = `
-                            <p class="mb-0"><strong>${schedule.escolaNome}</strong></p>
-                            <p class="mb-0 text-primary">${schedule.turno} - ${schedule.entrada} às ${schedule.saida}</p>
-                        `;
-                        cardBody.appendChild(item);
-                    });
-                }
-
-                dayCard.appendChild(cardBody);
-                dayContainer.appendChild(dayCard);
-                scheduleContainer.appendChild(dayContainer);
-            });
-        }
-
-        // Open QR Scanner Modal
-        function openQRScanner() {
-            const qrScannerModal = new bootstrap.Modal(document.getElementById('qrScannerModal'));
-            qrScannerModal.show();
-
-            // Initialize QR Code Scanner
-            if (!html5QrcodeScanner) {
-                html5QrcodeScanner = new Html5QrcodeScanner(
-                    "qr-reader", { fps: 10, qrbox: 250 }, false);
-            }
-            
-            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
-
-            // Stop scanner when modal is closed
-            document.getElementById('qrScannerModal').addEventListener('hidden.bs.modal', () => {
-                if (html5QrcodeScanner) {
-                    html5QrcodeScanner.clear().catch(error => {
-                        console.error("Failed to clear html5QrcodeScanner. This can happen if the camera is already stopped.", error);
-                    });
-                }
-            }, { once: true });
-        }
-
-        // QR Scan Success Handler
-        async function onScanSuccess(decodedText, decodedResult) {
-            console.log(`Scan result: ${decodedText}`, decodedResult);
-            
-            // Stop the scanner
-            if (html5QrcodeScanner) {
-                html5QrcodeScanner.clear();
-            }
-            
-            // Close the modal
-            const qrScannerModal = bootstrap.Modal.getInstance(document.getElementById('qrScannerModal'));
-            if (qrScannerModal) {
-                qrScannerModal.hide();
-            }
-
-            const escolaId = decodedText; // Assuming the QR code contains the school ID
-
-            try {
-                // 1. Check if the guard is scheduled for this school today
-                const today = new Date();
-                const currentDay = today.toLocaleDateString('pt-BR', { weekday: 'long' });
-                const capitalizedDay = currentDay.charAt(0).toUpperCase() + currentDay.slice(1);
-                const currentWeek = getWeekNumber(today);
-
-                const scheduleSnapshot = await db.collection('escalas')
-                    .where('vigilanteUid', '==', currentUser.uid)
-                    .where('escolaId', '==', escolaId)
-                    .where('dia', '==', capitalizedDay)
-                    .where('semana', '==', currentWeek)
-                    .get();
-
-                if (scheduleSnapshot.empty) {
-                    showAlert(attendanceAlert, 'Você não está escalado para esta escola hoje.', 'danger');
-                    return;
-                }
-
-                // 2. Record attendance
-                const schoolDoc = await db.collection('escolas').doc(escolaId).get();
-                const schoolName = schoolDoc.exists ? schoolDoc.data().nome : 'Escola Desconhecida';
-
-                await db.collection('confirmacoes').add({
-                    vigilanteUid: currentUser.uid,
-                    vigilanteEmail: currentUser.email,
-                    escolaId: escolaId,
-                    escolaNome: schoolName,
-                    dataHora: firebase.firestore.FieldValue.serverTimestamp()
-                });
-
-                showAlert(attendanceAlert, `Presença confirmada com sucesso na ${schoolName}!`, 'success');
-                
-                // Reload attendance report for admin if they are logged in
-                if (isAdmin) {
-                    loadAttendanceReport();
-                }
-
-            } catch (error) {
-                console.error('Error confirming attendance:', error);
-                showAlert(attendanceAlert, 'Erro ao confirmar presença. Tente novamente.', 'danger');
-            }
-        }
-
-        // QR Scan Failure Handler
-        function onScanFailure(error) {
-            // console.warn(`QR Code scan error: ${error}`);
-        }
-
-        // --------------------------------------------------------------------------------
-        // INICIALIZAÇÃO
-        // --------------------------------------------------------------------------------
-        document.addEventListener('DOMContentLoaded', () => {
-            // Initial load state is handled by auth.onAuthStateChanged
-            // Ensure the login screen is visible initially until Firebase checks auth state
-            showLoginScreen();
-        });
-    </script>
 </body>
 </html>
